@@ -38,7 +38,7 @@ Question → qwen3-embedding → ChromaDB (similarity search) → Prompt + retri
 Install [Ollama](https://ollama.com), then pull the models:
 ```bash
 ollama pull llama3.2
-ollama pull qwen3-embedding:0.6b
+ollama pull qwen3-embedding:4b
 ```
 
 ### 2. Python environment
@@ -51,8 +51,10 @@ pip install -r requirements.txt
 
 ## Usage
 
-Tpython src/convert.py   # PDF → Markdown (opsiyonel, .md repoda hazır)
+```bash
+python src/convert.py   # PDF → Markdown (opsiyonel, .md repoda hazır)
 python src/ingest.py    # Chunk + embed + ChromaDB
+```
 
 ## Project Structure
 
