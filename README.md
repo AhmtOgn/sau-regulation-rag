@@ -26,7 +26,7 @@ Question → qwen3-embedding → ChromaDB (similarity search) → Prompt + retri
 |------------------|------------------------------|
 | PDF conversion   | Docling (IBM)                |
 | Chunking         | LangChain text splitters     |
-| Embedding model  | qwen3-embedding:0.6b         |
+| Embedding model  | qwen3-embedding:4b           |
 | Vector database  | ChromaDB                     |
 | LLM server       | Ollama                       |
 | LLM              | Llama 3.2                    |
@@ -45,12 +45,14 @@ ollama pull qwen3-embedding:0.6b
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt
 ```
 
 ## Usage
 
-TODO
+Tpython src/convert.py   # PDF → Markdown (opsiyonel, .md repoda hazır)
+python src/ingest.py    # Chunk + embed + ChromaDB
 
 ## Project Structure
 
