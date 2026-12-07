@@ -61,6 +61,6 @@ src/    Pipeline source code
 
 ## Team
 
-- <Ahmet Oğan> (@AhmtOgn)
-- <Enes Çelik> (@Kiroji1)
-- <Obada Smaisem> (@USM279)
+- Ahmet Oğan (@AhmtOgn)
+- Enes Çelik (@Kiroji1)
+- Obada Smaisem (@USM279)
