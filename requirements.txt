@@ -2,3 +2,4 @@ docling
 langchain-text-splitters
 langchain-ollama
 langchain-chroma
+streamlit
