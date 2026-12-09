@@ -6,6 +6,8 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 MD_PATH = Path("data/sau_yonetmelik.md")
 ARTICLE_PATTERN = re.compile(r"^MADDE (\d+)\s*-", re.MULTILINE)
+# Docling, MADDE 17'nin başlığını bölüm başlığının devamıyla birleştirdi; elle düzeltiyoruz.
+TITLE_FIXES = {17: "Derslerin yapılma ilkeleri"}
 
 
 def last_line(text):
@@ -29,9 +31,10 @@ def split_articles(text):
         while lines and (lines[-1].startswith("## ") or not lines[-1].strip()):
             lines.pop()  # boş satırlar ve bölüm başlıkları
 
+        madde = int(match.group(1))
         articles.append({
-            "madde": int(match.group(1)),
-            "baslik": title,
+            "madde": madde,
+            "baslik": TITLE_FIXES.get(madde, title),
             "metin": "\n".join(lines),
         })
     return articles

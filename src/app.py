@@ -23,10 +23,10 @@ def merge_parts(parts):
 
 
 def cited(text, srcs):
-    """Cevapta adı geçen maddeleri döndürür; hiçbiri geçmiyorsa hepsini."""
+    """Cevapta adı geçen maddeleri döndürür; hiçbiri geçmiyorsa en alakalı olanı."""
     nums = {int(n) for n in re.findall(r"MADDE\s*(\d+)", text)}
     picked = [s for s in srcs if s["madde"] in nums]
-    return picked or srcs
+    return picked or srcs[:1]
 
 def to_sources(docs):
     """Chunk'ları maddeye göre gruplar: [{madde, baslik, metin}, ...] (getirilme sırasıyla)."""
