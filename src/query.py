@@ -20,7 +20,9 @@ PROMPT = """Sen Sakarya Üniversitesi Ön Lisans ve Lisans Eğitim-Öğretim ve 
 Kurallar:
 - Sadece aşağıdaki yönetmelik maddelerine dayanarak Türkçe cevap ver.
 - Maddelerde olmayan hiçbir bilgiyi ekleme, tahmin yürütme.
-- Cevap maddelerde yoksa yalnızca şunu yaz: "{not_found}"
+- Maddeleri baştan sona dikkatle oku; cevap bir maddenin ortasındaki bir fıkrada olabilir.
+- Soruyla ilgili bilgi maddelerde kısmen bile varsa o bilgiyi aktar. Madde başka bir yönergeye yönlendiriyorsa bunu belirt.
+- Sadece maddelerin hiçbiri soruyla ilgili değilse yalnızca şunu yaz: "{not_found}"
 - Cevabında dayandığın madde numarasını belirt (örnek: MADDE 21).
 
 Yönetmelik maddeleri:
