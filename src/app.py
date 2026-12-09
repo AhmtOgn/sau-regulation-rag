@@ -1,7 +1,6 @@
 import re
 import streamlit as st
 
-from query import NOT_FOUND, answer
 from query import NOT_FOUND, answer_stream
 
 st.set_page_config(page_title="SAÜ Yönetmelik Asistanı", page_icon="🎓")
