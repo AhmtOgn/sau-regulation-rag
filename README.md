@@ -1,24 +1,55 @@
-# SAÜ Regulation RAG
+# 🎓 SAÜ Regulation RAG
 
-A local Retrieval-Augmented Generation (RAG) system that answers questions about the
-**Sakarya University Associate and Undergraduate Education and Examination Regulation**.
+A local **Retrieval-Augmented Generation (RAG)** system that answers questions about the
+**Sakarya University Associate and Undergraduate Education and Examination Regulation**
+(*SAÜ Ön Lisans ve Lisans Eğitim-Öğretim ve Sınav Yönetmeliği*).
+
+Ask a question in Turkish, and the system finds the relevant articles of the regulation and
+answers using only those articles, showing which articles it used.
 Everything runs on your own machine: no data leaves the computer.
 
-SWE307 Big Data – Project 4
+> SWE307 Big Data – Project 4: *RAG-AI Platform with vector DB*
+
+## Features
+
+- 📄 **PDF → Markdown** conversion of the regulation with Docling
+- ✂️ **Article-based chunking**: one regulation article (MADDE) per chunk, long articles split further
+- 🔎 **Semantic search** with qwen3-embedding and ChromaDB
+- 🤖 **Grounded answers** from Llama 3.2: answers only from the retrieved articles, says *"bulamadım"* otherwise
+- 📚 **Source panel**: every answer shows the cited articles with their full text
+- 💬 **Chat interface** with streaming answers and example questions (Streamlit)
 
 ## Architecture
 
-The system has two pipelines:
+The system has two pipelines. **Ingestion** runs once and fills the vector database;
+**query** runs for every question.
 
-**1. Ingestion (run once)**
-```
-PDF → Docling → Markdown → Chunking → qwen3-embedding → ChromaDB
+```mermaid
+flowchart LR
+    subgraph Ingestion["1 · Ingestion (run once)"]
+        A[PDF] -->|Docling| B[Markdown]
+        B -->|regex + LangChain| C[79 chunks]
+        C -->|qwen3-embedding:4b| D[(ChromaDB)]
+    end
+    subgraph Query["2 · Query (every question)"]
+        Q[Question] -->|qwen3-embedding:4b| E[Query vector]
+        E -->|similarity search, k=4| D
+        D --> F[Top-4 chunks]
+        F --> G[Prompt: rules + chunks + question]
+        G -->|Llama 3.2 via Ollama| H[Answer + sources]
+    end
 ```
 
-**2. Query (run for each question)**
-```
-Question → qwen3-embedding → ChromaDB (similarity search) → Prompt + retrieved chunks → Llama 3.2 → Answer
-```
+### How each step works
+
+| Step | File | What happens | Why |
+|------|------|--------------|-----|
+| Conversion | `src/convert.py` | Docling reads the PDF layout and exports Markdown | Clean text with headings; PDFs are hard to split directly |
+| Chunking | `src/chunk.py` | Split on `MADDE N -` (regex), then `RecursiveCharacterTextSplitter(1200, 150)` for long articles. Each chunk starts with `MADDE N - <title>` | An article is the natural unit of meaning; the header keeps context in every piece |
+| Embedding + storage | `src/ingest.py` | Each chunk → 2560-dim vector (qwen3-embedding:4b) → ChromaDB with metadata `{madde, baslik, parca}` | Metadata lets us show sources; fixed ids make re-ingest idempotent |
+| Retrieval | `src/query.py` | Question (with the Qwen3 query instruction) → vector → 4 nearest chunks | The instruction prefix improves search quality for Qwen3 embeddings |
+| Generation | `src/query.py` | Prompt with rules + 4 chunks + question → Llama 3.2, temperature 0 | Rules keep the model grounded; temperature 0 makes answers repeatable |
+| Interface | `src/app.py` | Streamlit chat; shows answer, cited articles, and system info | Users can check the answer against the source text |
 
 ## Tech Stack
 
@@ -29,7 +60,8 @@ Question → qwen3-embedding → ChromaDB (similarity search) → Prompt + retri
 | Embedding model  | qwen3-embedding:4b           |
 | Vector database  | ChromaDB                     |
 | LLM server       | Ollama                       |
-| LLM              | Llama 3.2                    |
+| LLM              | Llama 3.2 (3B)               |
+| Interface        | Streamlit                    |
 | Language         | Python 3.14                  |
 
 ## Setup
@@ -48,23 +80,39 @@ source .venv/bin/activate
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt
 ```
+The CPU build of PyTorch is installed first because Docling needs it and the default build is several GB larger.
 
 ## Usage
 
+Run all commands from the repository root (the `chroma_db/` path is relative to it).
+
 ```bash
-python src/convert.py   # PDF → Markdown (opsiyonel, .md repoda hazır)
-python src/ingest.py    # Chunk + embed + ChromaDB
-python src/query.py "Mazeret sınavına nasıl başvurulur?"   # Soru sor
-streamlit run src/app.py   # Sohbet arayüzü (http://localhost:8501)
+python src/convert.py    # PDF → Markdown (optional, the .md file is already in the repo)
+python src/ingest.py     # Chunk + embed + store in ChromaDB (run again after chunking changes)
+python src/query.py "Mazeret sınavına nasıl başvurulur?"   # Ask from the terminal
+streamlit run src/app.py # Chat interface at http://localhost:8501
 ```
 
-Komutları repo kök dizininden çalıştırın (`chroma_db/` yolu köke göredir).
+Models and paths are set in `src/config.py`. If you change `EMBED_MODEL`, run `ingest.py` again,
+because query and document vectors must come from the same model.
 
 ## Project Structure
 
 ```
-data/   Input PDF and generated Markdown
-src/    Pipeline source code
+.
+├── data/
+│   ├── sau_yonetmelik.pdf     # Input: the regulation
+│   └── sau_yonetmelik.md      # Docling output (committed so teammates skip conversion)
+├── src/
+│   ├── config.py              # Model names, ChromaDB path, collection name
+│   ├── convert.py             # PDF → Markdown (Docling)
+│   ├── chunk.py               # Article-based chunking (+ title fix for MADDE 17)
+│   ├── ingest.py              # Embeddings → ChromaDB
+│   ├── query.py               # Retrieval + prompt + Llama 3.2
+│   └── app.py                 # Streamlit chat interface
+├── chroma_db/                 # Vector database (generated, git-ignored)
+├── requirements.txt
+└── CONTRIBUTING.md            # Branch, commit and PR conventions
 ```
 
 ## Evaluation
@@ -109,6 +157,19 @@ qwen3-embedding:4b, Llama 3.2 3B, k=4, temperature=0.
   query rewriting (Llama 3.2 3B echoed the question unchanged).
 - **Small changes in the question change the answer.** Retrieved chunks depend on the exact
   wording, and the 3B model's answer depends on the chunks, even at temperature 0.
+
+## Limitations and Future Work
+
+- **Small model:** Llama 3.2 (3B) sometimes picks the wrong clause, stops early, or
+  misreads negation in yes/no questions. A larger model (e.g. 8B) would help, but the
+  assignment requires Llama 3.2.
+- **Answers copy the article text** instead of summarizing. We kept this on purpose:
+  attempts to shorten the answers reduced accuracy.
+- **Wording sensitivity:** questions phrased like the regulation work best.
+  Possible next steps: hybrid search (BM25 + vectors), a reranker, or query rewriting
+  with a larger model.
+- **Single document:** only this regulation is indexed; other directives it refers to
+  (e.g. *Kayıt Dondurma Yönergesi*) are not.
 
 ## Team
 
