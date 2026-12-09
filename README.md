@@ -55,6 +55,7 @@ pip install -r requirements.txt
 python src/convert.py   # PDF → Markdown (opsiyonel, .md repoda hazır)
 python src/ingest.py    # Chunk + embed + ChromaDB
 python src/query.py "Mazeret sınavına nasıl başvurulur?"   # Soru sor
+streamlit run src/app.py   # Sohbet arayüzü (http://localhost:8501)
 ```
 
 Komutları repo kök dizininden çalıştırın (`chroma_db/` yolu köke göredir).
