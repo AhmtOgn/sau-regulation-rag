@@ -67,6 +67,42 @@ data/   Input PDF and generated Markdown
 src/    Pipeline source code
 ```
 
+## Evaluation
+
+10 questions were tested (8 answerable, 2 not in the regulation) with
+qwen3-embedding:4b, Llama 3.2 3B, k=4, temperature=0.
+
+| # | Question | Expected | Retrieval | Answer |
+|---|----------|----------|-----------|--------|
+| 1 | Bir dönemde kaç ders alabilirim? | MADDE 7 | ✅ | ✅ 25 or 30+10 ECTS depending on GPA |
+| 2 | Ders kaydı nasıl yapılır? | MADDE 7 | ✅ | ✅ |
+| 3 | Mazeret sınavına nasıl başvurabilirim? | MADDE 21 | ✅ | ✅ |
+| 4 | Sınav sonuçları en geç ne zaman açıklanmalı? | MADDE 18 | ✅ | ✅ Within one week |
+| 5 | Devamsızlık yüzünden sınava girebilir miyim? | MADDE 17 | ✅ (rank 2) | ❌ "Not found" |
+| 6 | Kaydımı dondurabilir miyim? | MADDE 40 | ✅ | ✅ |
+| 7 | Mezuniyet için ne gerekiyor? | MADDE 35 | ✅ | ✅ All courses + GPA ≥ 2.00 (ECTS clause missing) |
+| 8 | Staj yapmanın zamanı ne zaman? | MADDE 16 (6) | ✅ | ❌ Wrong clause (5) used |
+| 9 | Yemekhane kaçta açılıyor? | none | – | ✅ "Not found" |
+| 10 | Kampüste cami var mı? | none | – | ✅ "Not found" |
+
+**Result:** retrieval 10/10, answers 8/10.
+
+### Findings
+- **All errors are in generation, not retrieval.** The correct article was always
+  retrieved; the 3B model sometimes fails to use it.
+- **Wording matters.** Question 5 fails, but the same question in the regulation's
+  own words, *"Derslere devam zorunluluğu nedir?"*, returns the correct answer
+  (70% theory / 80% practice, MADDE 17). "Devamsızlık yüzünden" pulls in excuse-related
+  articles (MADDE 21, 8) that mislead the model.
+- **Embedding model:** with qwen3-embedding:0.6b, MADDE 17 was not retrieved at all
+  for question 5. Switching to 4b and adding the Qwen3 query instruction fixed retrieval.
+- **Over-refusal fix:** the first prompt ("if the answer is not in the articles, only
+  write 'not found'") made the model refuse even when the right article was retrieved.
+  Softening the rule to "only if none of the articles is relevant" fixed questions 6
+  and 7 without causing hallucinations on questions 9 and 10.
+- **Answer style:** the model tends to copy article text. A few-shot prompt for shorter
+  answers was tried but reduced accuracy, so the grounded version was kept.
+
 ## Team
 
 - Ahmet Oğan (@AhmtOgn)
