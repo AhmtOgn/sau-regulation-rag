@@ -44,14 +44,27 @@ def retrieve(question, k=TOP_K):
     return store.similarity_search(QUERY_INSTRUCT + question, k=k)
 
 
+def build_prompt(question, docs):
+    """Getirilen chunk'lardan LLM'e gidecek prompt'u kurar."""
+    context = "\n\n---\n\n".join(d.page_content for d in docs)
+    return PROMPT.format(not_found=NOT_FOUND, context=context, question=question)
+
+
 def answer(question):
     """Soruyu cevaplar: (cevap, kaynak chunk'lar) döndürür."""
     docs = retrieve(question)
     if not docs:  # koleksiyon boş (ingest çalıştırılmamış) -> modele uydurma fırsatı verme
         return NOT_FOUND, docs
-    context = "\n\n---\n\n".join(d.page_content for d in docs)
-    prompt = PROMPT.format(not_found=NOT_FOUND, context=context, question=question)
-    return llm.invoke(prompt).content, docs
+    return llm.invoke(build_prompt(question, docs)).content, docs
+
+
+def answer_stream(question):
+    """answer() ile aynı, ama cevabı parça parça üretir: (generator, kaynak chunk'lar)."""
+    docs = retrieve(question)
+    if not docs:
+        return iter([NOT_FOUND]), docs
+    stream = llm.stream(build_prompt(question, docs))
+    return (chunk.content for chunk in stream), docs
 
 
 def sources(docs):
