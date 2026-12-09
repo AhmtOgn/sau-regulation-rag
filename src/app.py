@@ -1,11 +1,32 @@
+import re
 import streamlit as st
 
 from query import NOT_FOUND, answer
+from query import NOT_FOUND, answer_stream
 
 st.set_page_config(page_title="SAÜ Yönetmelik Asistanı", page_icon="🎓")
 st.title("🎓 SAÜ Yönetmelik Asistanı")
 st.caption("Ön Lisans ve Lisans Eğitim-Öğretim ve Sınav Yönetmeliği hakkında soru sorun.")
 
+def merge_parts(parts):
+    """Ardışık parçaları birleştirir; chunk_overlap yüzünden tekrar eden kısmı atar."""
+    merged = []
+    prev_no, prev_body = None, ""
+    for no, body in parts:
+        if merged and no == prev_no + 1:
+            k = max((k for k in range(len(body), 0, -1) if prev_body.endswith(body[:k])), default=0)
+            merged[-1] += body[k:] if k >= 20 else "\n\n" + body  # kısa eşleşme tesadüf olabilir
+        else:
+            merged.append(body)
+        prev_no, prev_body = no, body
+    return "\n\n[...]\n\n".join(merged)
+
+
+def cited(text, srcs):
+    """Cevapta adı geçen maddeleri döndürür; hiçbiri geçmiyorsa hepsini."""
+    nums = {int(n) for n in re.findall(r"MADDE\s*(\d+)", text)}
+    picked = [s for s in srcs if s["madde"] in nums]
+    return picked or srcs
 
 def to_sources(docs):
     """Chunk'ları maddeye göre gruplar: [{madde, baslik, metin}, ...] (getirilme sırasıyla)."""
@@ -20,7 +41,7 @@ def to_sources(docs):
     result = []
     for g in grouped.values():
         g["parcalar"].sort()  # parça sırasına diz: 0, 1, 2...
-        metin = "\n\n[...]\n\n".join(body for _, body in g["parcalar"])
+        metin = merge_parts(g["parcalar"])
         result.append({"madde": g["madde"], "baslik": g["baslik"], "metin": metin})
     return result
 
@@ -50,9 +71,9 @@ if question := st.chat_input("Örnek: Mazeret sınavına nasıl başvurulur?"):
 
     with st.chat_message("assistant"):
         with st.spinner("Yönetmelik taranıyor..."):
-            text, docs = answer(question)
+            stream, docs = answer_stream(question)
+        text = st.write_stream(stream)
         found = text.strip().strip('"') != NOT_FOUND
-        refs = to_sources(docs) if found else []
-        st.markdown(text)
+        refs = cited(text, to_sources(docs)) if found else []
         show_sources(refs)
     st.session_state.messages.append({"role": "assistant", "content": text, "sources": refs})
